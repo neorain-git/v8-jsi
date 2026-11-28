@@ -34,13 +34,13 @@ jobs:
           - windows-latest
           - windows-11-arm
     steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: 24
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
-      - name: Debug
-        run: tree ..
       - name: Compile libnode
         run: node ./scripts/libnode-build.ts
