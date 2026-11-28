@@ -41,6 +41,6 @@ jobs:
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
       - name: Debug
-        run: tree scripts
+        run: tree ..
       - name: Compile libnode
         run: node ./scripts/libnode-build.ts
