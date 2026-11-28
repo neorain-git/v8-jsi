@@ -37,7 +37,7 @@ import { parseArgs } from "node:util";
 
 import { repoRoot, vswhereExe } from "./build-common.ts";
 
-const githubPrefix = "https://raw.githubusercontent.com/microsoft/v8-jsi/";
+const githubPrefix = "https://raw.githubusercontent.com/neorain-git/v8-jsi/";
 
 export interface SourceLinkOptions {
   // The commit the map must name; defaults to the checked-out HEAD.
@@ -60,12 +60,20 @@ export function findPdbUtil(): string {
   if (cachedPdbUtil) return cachedPdbUtil;
   const vswhere = vswhereExe();
   if (vswhere) {
-    const hosts = process.arch === "arm64" ? ["ARM64", "x64"] : ["x64", "ARM64"];
+    const hosts =
+      process.arch === "arm64" ? ["ARM64", "x64"] : ["x64", "ARM64"];
     for (const host of hosts) {
       try {
         const found = execFileSync(
           vswhere,
-          ["-latest", "-prerelease", "-products", "*", "-find", `VC\\Tools\\Llvm\\${host}\\bin\\llvm-pdbutil.exe`],
+          [
+            "-latest",
+            "-prerelease",
+            "-products",
+            "*",
+            "-find",
+            `VC\\Tools\\Llvm\\${host}\\bin\\llvm-pdbutil.exe`,
+          ],
           { encoding: "utf-8" },
         )
           .split(/\r?\n/)
@@ -78,7 +86,9 @@ export function findPdbUtil(): string {
     }
   }
   try {
-    const onPath = execFileSync("where.exe", ["llvm-pdbutil.exe"], { encoding: "utf-8" })
+    const onPath = execFileSync("where.exe", ["llvm-pdbutil.exe"], {
+      encoding: "utf-8",
+    })
       .split(/\r?\n/)
       .map((line) => line.trim())
       .find((line) => line.length > 0);
@@ -87,7 +97,7 @@ export function findPdbUtil(): string {
     // Not on PATH either.
   }
   throw new Error(
-    "llvm-pdbutil.exe not found (install the Visual Studio \"C++ Clang Compiler for Windows\" component).",
+    'llvm-pdbutil.exe not found (install the Visual Studio "C++ Clang Compiler for Windows" component).',
   );
 }
 
@@ -99,10 +109,20 @@ function git(args: string[], input?: string): Buffer {
   });
 }
 
-function readSourceLinkMap(pdbUtil: string, pdb: string): Record<string, string> | undefined {
-  const out = path.join(os.tmpdir(), `sourcelink-${process.pid}-${path.basename(pdb)}.json`);
+function readSourceLinkMap(
+  pdbUtil: string,
+  pdb: string,
+): Record<string, string> | undefined {
+  const out = path.join(
+    os.tmpdir(),
+    `sourcelink-${process.pid}-${path.basename(pdb)}.json`,
+  );
   try {
-    execFileSync(pdbUtil, ["export", "--stream=sourcelink", `--out=${out}`, pdb], { stdio: "pipe" });
+    execFileSync(
+      pdbUtil,
+      ["export", "--stream=sourcelink", `--out=${out}`, pdb],
+      { stdio: "pipe" },
+    );
     const documents = JSON.parse(fs.readFileSync(out, "utf-8")).documents;
     return documents && typeof documents === "object" ? documents : undefined;
   } catch {
@@ -117,12 +137,19 @@ function readSourceLinkMap(pdbUtil: string, pdb: string): Record<string, string>
 // Modules compiled at different times can record different checksums for the
 // same file, so each distinct (path, kind, checksum) record is kept.
 function readSources(pdbUtil: string, pdb: string): PdbSource[] {
-  const out = execFileSync(pdbUtil, ["dump", "--files", pdb], { encoding: "utf-8", maxBuffer: 1 << 30 });
+  const out = execFileSync(pdbUtil, ["dump", "--files", pdb], {
+    encoding: "utf-8",
+    maxBuffer: 1 << 30,
+  });
   const sources = new Map<string, PdbSource>();
   for (const line of out.split(/\r?\n/)) {
     const match = /^\s*- \(([^:)]*):\s*([0-9A-Fa-f]*)\) (.+)$/.exec(line);
     if (!match) continue;
-    const source = { path: match[3].trim(), kind: match[1], checksum: match[2].toLowerCase() };
+    const source = {
+      path: match[3].trim(),
+      kind: match[1],
+      checksum: match[2].toLowerCase(),
+    };
     const key = `${source.path}\0${source.kind}\0${source.checksum}`;
     if (!sources.has(key)) sources.set(key, source);
   }
@@ -133,7 +160,10 @@ function readSources(pdbUtil: string, pdb: string): PdbSource[] {
 function readBlobs(commit: string, files: string[]): Map<string, Buffer> {
   const blobs = new Map<string, Buffer>();
   if (files.length === 0) return blobs;
-  const out = git(["cat-file", "--batch"], files.map((file) => `${commit}:${file}\n`).join(""));
+  const out = git(
+    ["cat-file", "--batch"],
+    files.map((file) => `${commit}:${file}\n`).join(""),
+  );
   let offset = 0;
   for (const file of files) {
     const end = out.indexOf(0x0a, offset);
@@ -147,14 +177,22 @@ function readBlobs(commit: string, files: string[]): Map<string, Buffer> {
   return blobs;
 }
 
-const hashAlgorithms: Record<string, string> = { MD5: "md5", "SHA-1": "sha1", "SHA1": "sha1", "SHA-256": "sha256" };
+const hashAlgorithms: Record<string, string> = {
+  MD5: "md5",
+  "SHA-1": "sha1",
+  SHA1: "sha1",
+  "SHA-256": "sha256",
+};
 
 function hash(algorithm: string, data: Buffer): string {
   return crypto.createHash(algorithm).update(data).digest("hex");
 }
 
 function toCrlf(data: Buffer): Buffer {
-  return Buffer.from(data.toString("latin1").replace(/\r?\n/g, "\r\n"), "latin1");
+  return Buffer.from(
+    data.toString("latin1").replace(/\r?\n/g, "\r\n"),
+    "latin1",
+  );
 }
 
 const trackedFilesCache = new Map<string, Map<string, string>>();
@@ -164,7 +202,9 @@ function trackedFiles(commit: string): Map<string, string> {
   let files = trackedFilesCache.get(commit);
   if (!files) {
     files = new Map();
-    for (const file of git(["ls-tree", "-r", "-z", "--name-only", commit]).toString("utf-8").split("\0")) {
+    for (const file of git(["ls-tree", "-r", "-z", "--name-only", commit])
+      .toString("utf-8")
+      .split("\0")) {
       if (file) files.set(file.toLowerCase(), file);
     }
     trackedFilesCache.set(commit, files);
@@ -182,15 +222,26 @@ function commitExists(commit: string): boolean {
 }
 
 // Reports up to a few examples of each problem.
-function report(kind: "error" | "warning", message: string, examples: string[]): void {
+function report(
+  kind: "error" | "warning",
+  message: string,
+  examples: string[],
+): void {
   if (examples.length === 0) return;
   const label = kind === "error" ? "FAIL" : "warn";
   console.log(`  ${label} ${message}: ${examples.length}`);
-  for (const example of examples.slice(0, 5)) console.log(`         ${example}`);
-  if (examples.length > 5) console.log(`         ... and ${examples.length - 5} more`);
+  for (const example of examples.slice(0, 5))
+    console.log(`         ${example}`);
+  if (examples.length > 5)
+    console.log(`         ... and ${examples.length - 5} more`);
 }
 
-function checkPdb(pdbUtil: string, pdb: string, commit: string, strict: boolean): boolean {
+function checkPdb(
+  pdbUtil: string,
+  pdb: string,
+  commit: string,
+  strict: boolean,
+): boolean {
   console.log(`\n${pdb}`);
   if (!fs.existsSync(pdb)) {
     console.log("  FAIL the PDB doesn't exist");
@@ -198,19 +249,28 @@ function checkPdb(pdbUtil: string, pdb: string, commit: string, strict: boolean)
   }
   const map = readSourceLinkMap(pdbUtil, pdb);
   if (!map) {
-    console.log("  FAIL no Source Link map (\"sourcelink\" stream)");
+    console.log('  FAIL no Source Link map ("sourcelink" stream)');
     return false;
   }
   const rules = Object.entries(map)
     .filter(([local]) => local.endsWith("*"))
     .map(([local, url]) => ({ local: local.slice(0, -1).toLowerCase(), url }))
     .sort((a, b) => b.local.length - a.local.length);
-  const rootRule = rules.find((rule) => new RegExp(`^${githubPrefix.replace(/[./]/g, "\\$&")}[0-9a-f]{40}/\\*$`).test(rule.url));
+  const rootRule = rules.find((rule) =>
+    new RegExp(
+      `^${githubPrefix.replace(/[./]/g, "\\$&")}[0-9a-f]{40}/\\*$`,
+    ).test(rule.url),
+  );
   if (!rootRule) {
-    console.log(`  FAIL the map has no repository-root entry pointing at ${githubPrefix}<commit>/: ${JSON.stringify(map)}`);
+    console.log(
+      `  FAIL the map has no repository-root entry pointing at ${githubPrefix}<commit>/: ${JSON.stringify(map)}`,
+    );
     return false;
   }
-  const mapCommit = rootRule.url.slice(githubPrefix.length, githubPrefix.length + 40);
+  const mapCommit = rootRule.url.slice(
+    githubPrefix.length,
+    githubPrefix.length + 40,
+  );
   console.log(`  map: ${rootRule.local}* -> ${rootRule.url}`);
 
   let failed = false;
@@ -224,7 +284,10 @@ function checkPdb(pdbUtil: string, pdb: string, commit: string, strict: boolean)
   };
 
   if (mapCommit !== commit) {
-    strictOrWarn(`the map names commit ${mapCommit}, not ${commit} (rebuild to refresh it)`, [pdb]);
+    strictOrWarn(
+      `the map names commit ${mapCommit}, not ${commit} (rebuild to refresh it)`,
+      [pdb],
+    );
   }
   const blobCommit = commitExists(mapCommit) ? mapCommit : commit;
   const tracked = trackedFiles(blobCommit);
@@ -241,7 +304,10 @@ function checkPdb(pdbUtil: string, pdb: string, commit: string, strict: boolean)
       relativeChromium.add(source.path);
       continue;
     }
-    if (!lower.startsWith(rootRule.local) || /\\<?no source file>?$/.test(lower)) {
+    if (
+      !lower.startsWith(rootRule.local) ||
+      /\\<?no source file>?$/.test(lower)
+    ) {
       foreign.add(lower);
       continue;
     }
@@ -253,12 +319,17 @@ function checkPdb(pdbUtil: string, pdb: string, commit: string, strict: boolean)
     const file = relative.replace(/\\/g, "/");
     const trackedFile = tracked.get(file.toLowerCase());
     if (!trackedFile) notTracked.add(file);
-    else if (trackedFile !== file) wrongCase.add(`${file} (Git: ${trackedFile})`);
+    else if (trackedFile !== file)
+      wrongCase.add(`${file} (Git: ${trackedFile})`);
     else own.push({ source, file });
   }
 
   const ownFiles = new Set(own.map((o) => o.file));
-  const blobs = readBlobs(blobCommit, [...new Set(own.filter((o) => hashAlgorithms[o.source.kind]).map((o) => o.file))]);
+  const blobs = readBlobs(blobCommit, [
+    ...new Set(
+      own.filter((o) => hashAlgorithms[o.source.kind]).map((o) => o.file),
+    ),
+  ]);
   const crlf = new Set<string>();
   const differs = new Set<string>();
   let verified = 0;
@@ -279,10 +350,16 @@ function checkPdb(pdbUtil: string, pdb: string, commit: string, strict: boolean)
     `  sources: ${ownFiles.size + notTracked.size + wrongCase.size} ours (${verified} checksums match, ` +
       `${unverifiable} without a checksum), ${generated.size} generated, ${foreign.size} not ours`,
   );
-  fail("relative Chromium source paths (o:\\...; build with gn symbol_level = 2)", [...relativeChromium]);
+  fail(
+    "relative Chromium source paths (o:\\...; build with gn symbol_level = 2)",
+    [...relativeChromium],
+  );
   fail("sources not tracked in Git", [...notTracked]);
   fail("sources whose case differs from Git", [...wrongCase]);
-  strictOrWarn("sources built with CRLF line endings (Git has LF; check .gitattributes and core.autocrlf)", [...crlf]);
+  strictOrWarn(
+    "sources built with CRLF line endings (Git has LF; check .gitattributes and core.autocrlf)",
+    [...crlf],
+  );
   strictOrWarn("sources that differ from Git", [...differs]);
   if (own.length === 0) fail("no sources under the repository root", [pdb]);
   if (!failed) console.log("  ok");
@@ -290,9 +367,13 @@ function checkPdb(pdbUtil: string, pdb: string, commit: string, strict: boolean)
 }
 
 // Checks each PDB and returns true when all of them pass.
-export function checkSourceLink(pdbs: string[], options: SourceLinkOptions = {}): boolean {
+export function checkSourceLink(
+  pdbs: string[],
+  options: SourceLinkOptions = {},
+): boolean {
   const pdbUtil = findPdbUtil();
-  const commit = options.commit ?? git(["rev-parse", "HEAD"]).toString("utf-8").trim();
+  const commit =
+    options.commit ?? git(["rev-parse", "HEAD"]).toString("utf-8").trim();
   const strict = options.strict ?? /^true$/i.test(process.env.TF_BUILD ?? "");
   console.log(`Source Link: commit ${commit}${strict ? " (strict)" : ""}`);
   let ok = true;
@@ -320,8 +401,17 @@ if (import.meta.filename === path.resolve(process.argv[1] ?? "")) {
     allowPositionals: true,
   });
   if (positionals.length === 0) {
-    console.error("Usage: node scripts/source-link-check.ts [--commit <sha>] [--strict] <pdb>...");
+    console.error(
+      "Usage: node scripts/source-link-check.ts [--commit <sha>] [--strict] <pdb>...",
+    );
     process.exit(2);
   }
-  process.exit(checkSourceLink(positionals, { commit: values.commit, strict: values.strict }) ? 0 : 1);
+  process.exit(
+    checkSourceLink(positionals, {
+      commit: values.commit,
+      strict: values.strict,
+    })
+      ? 0
+      : 1,
+  );
 }
