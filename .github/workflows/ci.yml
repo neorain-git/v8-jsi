@@ -4,11 +4,12 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "scripts/{libnode-build, build-common, source-link-check}.ts"
   pull_request:
     paths:
       # Build scripts
       - "scripts/{libnode-build, build-common, source-link-check}.ts"
-    branches:
       - main
 
 jobs:
@@ -31,4 +32,4 @@ jobs:
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
       - name: Compile libnode
-        run: node ./scripts/libnode-build.ts
+        run: node ../scripts/libnode-build.ts
