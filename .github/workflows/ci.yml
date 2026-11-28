@@ -40,5 +40,7 @@ jobs:
           node-version: 24
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2
+      - name: Debug
+        run: pwd
       - name: Compile libnode
         run: node ../scripts/libnode-build.ts
